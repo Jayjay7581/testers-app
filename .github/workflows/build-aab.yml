@@ -1,0 +1,31 @@
+name: Build AAB
+on: [workflow_dispatch]
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm install
+      - run: mkdir www && cp index.html lang.js www/
+      - run: npx cap add android && npx cap sync android
+      - run: mkdir -p assets && cp icon.png assets/logo.png && npx --yes @capacitor/assets@3.0.5 generate --android --iconBackgroundColor '#4caf50' --iconBackgroundColorDark '#4caf50' --splashBackgroundColor '#1a1a1a' --splashBackgroundColorDark '#1a1a1a'
+      - run: sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
+      - run: cd android && ./gradlew bundleRelease assembleDebug
+      - name: Sign
+        env:
+          KEY: ${{ secrets.KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KEY" | base64 -d > upload.p12
+          jarsigner -keystore upload.p12 -storetype PKCS12 -storepass "$PASS" -signedjar tester-rocket.aab android/app/build/outputs/bundle/release/app-release.aab upload
+          rm upload.p12
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tester-rocket
+          path: |
+            tester-rocket.aab
+            android/app/build/outputs/apk/debug/app-debug.apk
