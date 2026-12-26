@@ -1,4 +1,3 @@
-// MISSING (0):
 // One line per language, same order as KEYS, separated by |
 const KEYS="test mine add profile language report welcome w1 w2 w3 start day boosted join group optin proof finish running pending ask shot hide fb send name glink plink task need margin cost pub boost none found contest confirmed contested credits choose next file nofile color noads crash broken inactive details err errShot sent published android paid desc images saveit saved yours icon oops view share copied count hidden".split(' ');
 const TEXTS={
