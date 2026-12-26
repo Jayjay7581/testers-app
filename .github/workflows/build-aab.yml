@@ -1,5 +1,10 @@
 name: Build AAB
-on: [workflow_dispatch]
+on:
+  workflow_dispatch:
+    inputs:
+      password:
+        description: Keystore password
+        required: true
 jobs:
   aab:
     runs-on: ubuntu-latest
@@ -16,10 +21,9 @@ jobs:
       - run: sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
       - run: cd android && ./gradlew bundleRelease assembleDebug
       - name: Sign
-        env:
-          PASS: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          PASS=$(printf '%s' "$PASS" | tr -d '[:space:]')
+          PASS=$(jq -r '.inputs.password' "$GITHUB_EVENT_PATH" | tr -d '[:space:]')
+          echo "::add-mask::$PASS"
           echo "Password length: ${#PASS} (expected 32)"
           jarsigner -keystore upload-key.p12 -storetype PKCS12 -storepass "$PASS" -signedjar tester-rocket.aab android/app/build/outputs/bundle/release/app-release.aab upload
       - uses: actions/upload-artifact@v4
