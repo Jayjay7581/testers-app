@@ -17,12 +17,9 @@ jobs:
       - run: cd android && ./gradlew bundleRelease assembleDebug
       - name: Sign
         env:
-          KEY: ${{ secrets.KEYSTORE_BASE64 }}
           PASS: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          echo "$KEY" | base64 -d > upload.p12
-          jarsigner -keystore upload.p12 -storetype PKCS12 -storepass "$PASS" -signedjar tester-rocket.aab android/app/build/outputs/bundle/release/app-release.aab upload
-          rm upload.p12
+          jarsigner -keystore upload-key.p12 -storetype PKCS12 -storepass "$PASS" -signedjar tester-rocket.aab android/app/build/outputs/bundle/release/app-release.aab upload
       - uses: actions/upload-artifact@v4
         with:
           name: tester-rocket
