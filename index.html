@@ -66,7 +66,7 @@ const SKU='boost_publish';
 function initBilling(){
  const C=window.CdvPurchase;if(!C)return;
  C.store.register([{id:SKU,type:C.ProductType.CONSUMABLE,platform:C.Platform.GOOGLE_PLAY}]);
- C.store.when().approved(async tx=>{try{await ok(db.rpc('attach_order',{p_order:tx.transactionId}));await tx.finish();await done('mine',t('paid'))}catch(e){console.error(e);say(t('oops'))}});
+ C.store.when().approved(async tx=>{try{await ok(db.functions.invoke('verify',{body:{token:tx.nativePurchase?.purchaseToken||tx.parentReceipt?.purchaseToken}}));await tx.finish();await done('mine',t('paid'))}catch(e){console.error(e);say(t('oops'))}});
  C.store.initialize([C.Platform.GOOGLE_PLAY]);
 }
 async function form(){
