@@ -19,6 +19,12 @@ input,textarea,select{background:var(--bg2);color:var(--text);border:1px solid v
 .fly{position:fixed;left:45%;bottom:0;font-size:56px;pointer-events:none;animation:fly 1.4s ease-in forwards}
 @keyframes fly{to{transform:translateY(-100vh);opacity:0}}
 @media(prefers-reduced-motion:reduce){.fly{display:none}}
+summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}
+summary img,.ph{width:56px;height:56px;flex:none;border-radius:12px}.ph{background:var(--line);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px}
+.who{flex:1;min-width:0;display:flex;flex-direction:column}.who b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}details[open] summary{margin-bottom:8px}
+main{padding-bottom:calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 64px)!important}
+dialog{margin:auto;width:min(84vw,320px);background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:24px;text-align:center}
+dialog::backdrop{background:rgba(0,0,0,.6)}dialog form{display:flex;flex-direction:column;gap:14px;align-items:stretch}dialog p{font-size:18px;font-weight:700}
 #msg{color:var(--accent);text-align:center;min-height:20px}
 </style></head><body>
 <header><button class="icon" data-go="menu" aria-label="Menu">☰</button><h1 id="title"></h1></header>
@@ -66,7 +72,7 @@ const SKU='boost_publish';
 function initBilling(){
  const C=window.CdvPurchase;if(!C)return;
  C.store.register([{id:SKU,type:C.ProductType.CONSUMABLE,platform:C.Platform.GOOGLE_PLAY}]);
- C.store.when().approved(async tx=>{try{await ok(db.rpc('attach_order',{p_order:tx.transactionId}));await tx.finish();await done('mine',t('paid'))}catch(e){console.error(e);say(t('oops'))}});
+ C.store.when().approved(async tx=>{try{await ok(db.rpc('attach_order',{p_order:tx.transactionId}));await tx.finish();await done('test');popup(t('paid'))}catch(e){console.error(e);say(t('oops'))}});
  C.store.initialize([C.Platform.GOOGLE_PLAY]);
 }
 async function form(){
@@ -96,8 +102,8 @@ const views={
  menu:()=>['profile',['test','mine','add','profile','report'].map(k=>btn(t(k),`data-go="${k}"`,true)).join('')],
  test:()=>['test',apps.filter(a=>{const x=testOf(a.id);return a.mine||(x?!x.done_at:a.found<a.need)}).map(a=>{
    const x=testOf(a.id);
-   let h=iconImg(a)+`<b>${esc(a.name)}</b><small>${t('count',{a:a.found,b:a.need})}</small>`+details(a)+(a.boost?`<small>${t('boosted')}</small>`:'');
-   if(a.mine)h+=`<small>${t('yours')}</small>`+btn(t('mine'),'data-go="mine"',true);
+   let h=`<details><summary>${iconImg(a)||`<span class="ph">${esc(a.name[0].toUpperCase())}</span>`}<span class="who"><b>${esc(a.name)}</b><small>${t('count',{a:a.found,b:a.need})}${a.mine?' · '+t('yours'):a.boost?' · '+t('boosted'):''}</small></span><span aria-hidden="true">▾</span></summary>${details(a)}</details>`;
+   if(a.mine)h+=btn(t('mine'),'data-go="mine"',true);
    else if(!x)h+=btn(t('join'),`data-act="join" data-id="${a.id}"`);
    else if(!x.proof1_at)h+=link(a.group_url,'group')+link(a.play_url,'optin')+btn(t('proof'),`data-go="proof" data-id="${a.id}"`);
    else{const d=Math.min(14,day(x));h+=`<small>${t('day',{d})}</small><progress max="14" value="${d}"></progress>`+(d>=14?btn(t('finish'),`data-go="finish" data-id="${a.id}"`):`<small>${t('running')}</small>`)}
@@ -119,6 +125,7 @@ function render(message=''){
  document.querySelector('[data-go=menu]').hidden=['language','welcome'].includes(screen);
  $('view').innerHTML=html;$('msg').textContent=message;
 }
+function popup(msg){const d=document.createElement('dialog');d.innerHTML=`<form method="dialog"><div style="font-size:56px">🚀</div><p>${esc(msg)}</p><button>OK</button></form>`;d.onclose=()=>d.remove();document.body.append(d);d.showModal();fly()}
 function go(s,msg){screen=s;render(msg);scrollTo(0,0)}
 function fly(){const r=document.createElement('div');r.className='fly';r.textContent='🚀';r.setAttribute('aria-hidden','true');document.body.append(r);setTimeout(()=>r.remove(),1500)}
 async function upload(){
@@ -134,7 +141,7 @@ const actions={
  async finish(){const fb=$('fb').value.trim();if(!$('file').files[0]||fb.length<20)return say(t('errShot'));await ok(db.rpc('finish_test',{p_test:testOf(current.id).id,p_path:await upload(),p_feedback:fb}));await done('test',t('pending'))},
  async publish(){const v=k=>$(k).value.trim(), n=(+v('need')||0)+(+v('margin')||0);
   if(!v('name')||!v('task')||!v('group').startsWith('https://groups.google.com/')||!v('play').startsWith('https://play.google.com/')||n<1||n>20||!$('icon').files[0])return say(t('err'));
-  const appId=await ok(db.rpc('publish',{p_name:v('name'),p_task:v('task'),p_group:v('group'),p_play:v('play'),p_need:n,p_icon:await uploadIcon($('icon').files[0])}));await saveDetails(appId,'');await done('mine',t('published'))},
+  const appId=await ok(db.rpc('publish',{p_name:v('name'),p_task:v('task'),p_group:v('group'),p_play:v('play'),p_need:n,p_icon:await uploadIcon($('icon').files[0])}));await saveDetails(appId,'');await done('test');popup(t('published'))},
  async details(id){await saveDetails(+id,id);await done('mine',t('saved'))},
  async boost(){const offer=window.CdvPurchase.store.get(SKU)?.getOffer();if(!offer)return say(t('oops'));
   const f=await form();if(!f)return say(t('err'));
