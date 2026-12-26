@@ -100,14 +100,14 @@ const views={
  language:()=>['choose',langSelect()+btn(t('next'),'data-go="welcome"')],
  welcome:()=>['welcome',[1,2,3].map(i=>card(t('w'+i))).join('')+btn(t('start'),'data-act="start"')],
  menu:()=>['profile',['test','mine','add','profile','report'].map(k=>btn(t(k),`data-go="${k}"`,true)).join('')],
- test:()=>['test',apps.filter(a=>{const x=testOf(a.id);return a.mine||(x?!x.done_at:a.found<a.need)}).map(a=>{
+ test:()=>['test',(apps.filter(a=>{const x=testOf(a.id);return a.mine||(x?!x.done_at:a.found<a.need)}).map(a=>{
    const x=testOf(a.id);
    let h=`<details><summary>${iconImg(a)||`<span class="ph">${esc(a.name[0].toUpperCase())}</span>`}<span class="who"><b>${esc(a.name)}</b><small>${t('count',{a:a.found,b:a.need})}${a.mine?' · '+t('yours'):a.boost?' · '+t('boosted'):''}</small></span><span aria-hidden="true">▾</span></summary>${details(a)}</details>`;
    if(a.mine)h+=btn(t('mine'),'data-go="mine"',true);
    else if(!x)h+=btn(t('join'),`data-act="join" data-id="${a.id}"`);
    else if(!x.proof1_at)h+=link(a.group_url,'group')+link(a.play_url,'optin')+btn(t('proof'),`data-go="proof" data-id="${a.id}"`);
    else{const d=Math.min(14,day(x));h+=`<small>${t('day',{d})}</small><progress max="14" value="${d}"></progress>`+(d>=14?btn(t('finish'),`data-go="finish" data-id="${a.id}"`):`<small>${t('running')}</small>`)}
-   return card(h)}).join('')+btn(t('share'),'data-act="share"',true)],
+   return card(h)}).join(''))+(apps.some(a=>!a.mine&&!testOf(a.id)&&a.found<a.need||testOf(a.id)&&!testOf(a.id).done_at)?'':card(t('noapps')))+btn(t('share'),'data-act="share"',true)],
  proof:()=>['proof',card(t('ask',{t:esc(current.task)}))+shot+btn(t('send'),'data-act="proof"')],
  finish:()=>['finish',shot+`<label>${t('fb')}<textarea id="fb" rows="4"></textarea></label>`+btn(t('send'),'data-act="finish"')],
  add:()=>['add',field('name','name')+picker('icon')+editor('')+field('group','glink','url')+field('play','plink','url')+field('task','task')+field('need','need','number',2)+field('margin','margin','number',2)+`<small>${t('cost',{n:3,c:rockets})}</small>`+btn(t('pub',{n:3}),`data-act="publish" ${rockets<3?'disabled style="opacity:.4"':''}`)+``+(window.CdvPurchase?btn(t('boost'),'data-act="boost"',true):`<small>${t('android')}</small>`)+`<small>${t('noads')}</small>`],
