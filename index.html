@@ -61,6 +61,19 @@ async function saveDetails(id,n){
 let user=null;
 // Android ID, only inside the Capacitor app (@capacitor/device). null on the web.
 async function deviceId(){try{const d=window.Capacitor?.Plugins?.Device;return d?(await d.getId()).identifier:null}catch(e){return null}}
+// Google Play Billing (cordova-plugin-purchase), Android app only.
+const SKU='boost_publish';
+function initBilling(){
+ const C=window.CdvPurchase;if(!C)return;
+ C.store.register([{id:SKU,type:C.ProductType.CONSUMABLE,platform:C.Platform.GOOGLE_PLAY}]);
+ C.store.when().approved(async tx=>{try{await ok(db.rpc('attach_order',{p_order:tx.transactionId}));await tx.finish();await done('mine',t('paid'))}catch(e){console.error(e);say(t('oops'))}});
+ C.store.initialize([C.Platform.GOOGLE_PLAY]);
+}
+async function form(){
+ const v=k=>$(k).value.trim(), n=(+v('need')||0)+(+v('margin')||0);
+ if(!v('name')||!v('task')||!v('group').startsWith('https://groups.google.com/')||!v('play').startsWith('https://play.google.com/')||n<1||n>20||!$('icon').files[0])return null;
+ return {p_name:v('name'),p_task:v('task'),p_group:v('group'),p_play:v('play'),p_need:n,p_icon:await uploadIcon($('icon').files[0])};
+}
 const testOf=id=>tests.find(x=>x.app_id===id&&x.mine);
 const day=x=>Math.floor((Date.now()-new Date(x.proof1_at))/DAY)+1;
 async function ok(p){const {data,error}=await p;if(error)throw error;return data}
@@ -91,7 +104,7 @@ const views={
    return card(h)}).join('')+btn(t('share'),'data-act="share"',true)],
  proof:()=>['proof',card(t('ask',{t:esc(current.task)}))+shot+btn(t('send'),'data-act="proof"')],
  finish:()=>['finish',shot+`<label>${t('fb')}<textarea id="fb" rows="4"></textarea></label>`+btn(t('send'),'data-act="finish"')],
- add:()=>['add',field('name','name')+picker('icon')+editor('')+field('group','glink','url')+field('play','plink','url')+field('task','task')+field('need','need','number',2)+field('margin','margin','number',2)+`<small>${t('cost',{n:3,c:rockets})}</small>`+btn(t('pub',{n:3}),`data-act="publish" ${rockets<3?'disabled style="opacity:.4"':''}`)+`<small>${t('soon')}</small><small>${t('noads')}</small>`],
+ add:()=>['add',field('name','name')+picker('icon')+editor('')+field('group','glink','url')+field('play','plink','url')+field('task','task')+field('need','need','number',2)+field('margin','margin','number',2)+`<small>${t('cost',{n:3,c:rockets})}</small>`+btn(t('pub',{n:3}),`data-act="publish" ${rockets<3?'disabled style="opacity:.4"':''}`)+``+(window.CdvPurchase?btn(t('boost'),'data-act="boost"',true):`<small>${t('android')}</small>`)+`<small>${t('noads')}</small>`],
  mine:()=>{const m=apps.filter(a=>a.mine);if(!m.length)return['mine',card(t('none'))+btn(t('add'),'data-go="add"')];
   return['mine',m.map(a=>card(iconImg(a)+`<b>${esc(a.name)}</b><small>${t('found',{a:a.found,b:a.need})}</small><small>${esc(a.task)}</small>`+details(a)+editor(a.id,a)+btn(t('saveit'),`data-act="details" data-id="${a.id}"`)+link(a.group_url,'group')+link(a.play_url,'optin')+picker('icon'+a.id,a.id))+tests.filter(x=>x.app_id===a.id&&x.proof1).map((x,i)=>card(`<b>Tester ${i+1}</b>`+btn(t('view'),`data-act="see" data-id="${x.proof2||x.proof1}"`,true)+(x.feedback?`<small>${esc(x.feedback)}</small>`:'')+(x.contested?`<small>${t('contested')}</small>`:x.rewarded?`<small>${t('confirmed')}</small>`:btn(t('contest'),`data-act="contest" data-id="${x.id}"`,true)))).join('')).join('')]},
  profile:()=>['profile',card(`<b>${t('credits',{n:rockets})}</b>`)+card(`<b>${t('color')}</b><div class="row">${COLORS.map((c,i)=>`<button class="sw ${c===S.color?'on':''}" style="background:${c}" data-color="${c}" aria-label="${t('color')} ${i+1}"></button>`).join('')}</div>`)+langSelect()],
@@ -123,10 +136,14 @@ const actions={
   if(!v('name')||!v('task')||!v('group').startsWith('https://groups.google.com/')||!v('play').startsWith('https://play.google.com/')||n<1||n>20||!$('icon').files[0])return say(t('err'));
   const appId=await ok(db.rpc('publish',{p_name:v('name'),p_task:v('task'),p_group:v('group'),p_play:v('play'),p_need:n,p_icon:await uploadIcon($('icon').files[0])}));await saveDetails(appId,'');await done('mine',t('published'))},
  async details(id){await saveDetails(+id,id);await done('mine',t('saved'))},
+ async boost(){const offer=window.CdvPurchase.store.get(SKU)?.getOffer();if(!offer)return say(t('oops'));
+  const f=await form();if(!f)return say(t('err'));
+  const id=await ok(db.rpc('publish_pending',f));await saveDetails(id,'');
+  const error=await offer.order();if(error)say(t('oops'))},
  async contest(id){await ok(db.rpc('contest',{p_test:+id}));await done('mine')},
  async see(path){const d=await ok(db.storage.from('proofs').createSignedUrl(path,60));location.href=d.signedUrl},
  async report(){await ok(db.from('reports').insert({reason:$('reason').value,details:$('details').value}));go('test',t('sent'))},
- share(){const url=location.href;
+ share(){const url='https://jayjay7581.github.io/testers-app/';
   if(navigator.share)navigator.share({title:'Testers',url}).catch(()=>{});
   else if(navigator.clipboard)navigator.clipboard.writeText(url).then(()=>{$('msg').textContent=t('copied')}).catch(()=>{$('msg').textContent=url});
   else $('msg').textContent=url}
@@ -141,6 +158,7 @@ document.addEventListener('change',async e=>{const i=e.target;if(!i.id.startsWit
  if(i.dataset.app)try{await ok(db.rpc('set_icon',{p_app:+i.dataset.app,p_icon:await uploadIcon(i.files[0])}));await done('mine')}catch(err){console.error(err);say(t('oops'))}});
 document.addEventListener('input',e=>{if(e.target.id==='lang'){S.lang=e.target.value;save();render()}});
 document.addEventListener('change',e=>{if(e.target.id==='file'&&e.target.files[0]){$('preview').src=URL.createObjectURL(e.target.files[0]);$('preview').hidden=false;$('fname').textContent=e.target.files[0].name}});
+document.addEventListener('deviceready',()=>load().then(initBilling));
 render();
 load().then(()=>render()).catch(err=>{console.error(err);say(t('oops'))});
 </script></body></html>
