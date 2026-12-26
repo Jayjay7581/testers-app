@@ -51,6 +51,13 @@ async function uploadIcon(f){
  const uid=(await db.auth.getSession()).data.session.user.id, path=`${uid}/${crypto.randomUUID()}.${f.type.split('/')[1]}`;
  await ok(db.storage.from('icons').upload(path,f));return path;
 }
+const url=p=>esc(db.storage.from('icons').getPublicUrl(p).data.publicUrl);
+const details=a=>(a.description?`<p style="white-space:pre-line">${esc(a.description)}</p>`:'')+((a.images||[]).length?`<div style="display:flex;gap:8px;overflow-x:auto">${a.images.map(p=>`<img src="${url(p)}" alt="" style="height:220px;flex:none">`).join('')}</div>`:'');
+const editor=(n,a={})=>`<label>${t('desc')}<textarea id="desc${n}" rows="4" maxlength="600">${esc(a.description||'')}</textarea></label><label>${t('images')}<input id="imgs${n}" type="file" multiple accept="image/png,image/jpeg,image/webp"></label>`;
+async function saveDetails(id,n){
+ const paths=[];for(const f of [...$('imgs'+n).files].slice(0,3))paths.push(await uploadIcon(f));
+ await ok(db.rpc('set_details',{p_app:id,p_desc:$('desc'+n).value.trim(),p_images:paths}));
+}
 const testOf=id=>tests.find(x=>x.app_id===id&&x.mine);
 const day=x=>Math.floor((Date.now()-new Date(x.proof1_at))/DAY)+1;
 async function ok(p){const {data,error}=await p;if(error)throw error;return data}
@@ -72,7 +79,7 @@ const views={
  menu:()=>['profile',['test','mine','add','profile','report'].map(k=>btn(t(k),`data-go="${k}"`,true)).join('')],
  test:()=>['test',apps.filter(a=>{const x=testOf(a.id);return a.mine||(x?!x.done_at:a.found<a.need)}).map(a=>{
    const x=testOf(a.id);
-   let h=iconImg(a)+`<b>${esc(a.name)}</b><small>${t('count',{a:a.found,b:a.need})}</small>`+(a.boost?`<small>${t('boosted')}</small>`:'');
+   let h=iconImg(a)+`<b>${esc(a.name)}</b><small>${t('count',{a:a.found,b:a.need})}</small>`+details(a)+(a.boost?`<small>${t('boosted')}</small>`:'');
    if(a.mine)h+=`<small>${t('yours')}</small>`+btn(t('mine'),'data-go="mine"',true);
    else if(!x)h+=btn(t('join'),`data-act="join" data-id="${a.id}"`);
    else if(!x.proof1_at)h+=link(a.group_url,'group')+link(a.play_url,'optin')+btn(t('proof'),`data-go="proof" data-id="${a.id}"`);
@@ -80,9 +87,9 @@ const views={
    return card(h)}).join('')+btn(t('share'),'data-act="share"',true)],
  proof:()=>['proof',card(t('ask',{t:esc(current.task)}))+shot+btn(t('send'),'data-act="proof"')],
  finish:()=>['finish',shot+`<label>${t('fb')}<textarea id="fb" rows="4"></textarea></label>`+btn(t('send'),'data-act="finish"')],
- add:()=>['add',field('name','name')+picker('icon')+field('group','glink','url')+field('play','plink','url')+field('task','task')+field('need','need','number',2)+field('margin','margin','number',2)+`<small>${t('cost',{n:3,c:rockets})}</small>`+btn(t('pub',{n:3}),`data-act="publish" ${rockets<3?'disabled style="opacity:.4"':''}`)+`<small>${t('soon')}</small><small>${t('noads')}</small>`],
+ add:()=>['add',field('name','name')+picker('icon')+editor('')+field('group','glink','url')+field('play','plink','url')+field('task','task')+field('need','need','number',2)+field('margin','margin','number',2)+`<small>${t('cost',{n:3,c:rockets})}</small>`+btn(t('pub',{n:3}),`data-act="publish" ${rockets<3?'disabled style="opacity:.4"':''}`)+`<small>${t('soon')}</small><small>${t('noads')}</small>`],
  mine:()=>{const m=apps.filter(a=>a.mine);if(!m.length)return['mine',card(t('none'))+btn(t('add'),'data-go="add"')];
-  return['mine',m.map(a=>card(iconImg(a)+`<b>${esc(a.name)}</b><small>${t('found',{a:a.found,b:a.need})}</small><small>${esc(a.task)}</small>`+link(a.group_url,'group')+link(a.play_url,'optin')+picker('icon'+a.id,a.id))+tests.filter(x=>x.app_id===a.id&&x.proof1).map((x,i)=>card(`<b>Tester ${i+1}</b>`+btn(t('view'),`data-act="see" data-id="${x.proof2||x.proof1}"`,true)+(x.feedback?`<small>${esc(x.feedback)}</small>`:'')+(x.contested?`<small>${t('contested')}</small>`:x.rewarded?`<small>${t('confirmed')}</small>`:btn(t('contest'),`data-act="contest" data-id="${x.id}"`,true)))).join('')).join('')]},
+  return['mine',m.map(a=>card(iconImg(a)+`<b>${esc(a.name)}</b><small>${t('found',{a:a.found,b:a.need})}</small><small>${esc(a.task)}</small>`+details(a)+editor(a.id,a)+btn(t('saveit'),`data-act="details" data-id="${a.id}"`)+link(a.group_url,'group')+link(a.play_url,'optin')+picker('icon'+a.id,a.id))+tests.filter(x=>x.app_id===a.id&&x.proof1).map((x,i)=>card(`<b>Tester ${i+1}</b>`+btn(t('view'),`data-act="see" data-id="${x.proof2||x.proof1}"`,true)+(x.feedback?`<small>${esc(x.feedback)}</small>`:'')+(x.contested?`<small>${t('contested')}</small>`:x.rewarded?`<small>${t('confirmed')}</small>`:btn(t('contest'),`data-act="contest" data-id="${x.id}"`,true)))).join('')).join('')]},
  profile:()=>['profile',card(`<b>${t('credits',{n:rockets})}</b>`)+card(`<b>${t('color')}</b><div class="row">${COLORS.map((c,i)=>`<button class="sw ${c===S.color?'on':''}" style="background:${c}" data-color="${c}" aria-label="${t('color')} ${i+1}"></button>`).join('')}</div>`)+langSelect()],
  report:()=>['report',`<label>${t('report')}<select id="reason">${['crash','broken','inactive'].map(k=>`<option value="${k}">${t(k)}</option>`).join('')}</select></label><label>${t('details')}<textarea id="details" rows="4" maxlength="900"></textarea></label>`+btn(t('send'),'data-act="report"')]
 };
@@ -110,7 +117,8 @@ const actions={
  async finish(){const fb=$('fb').value.trim();if(!$('file').files[0]||fb.length<20)return say(t('errShot'));await ok(db.rpc('finish_test',{p_test:testOf(current.id).id,p_path:await upload(),p_feedback:fb}));await done('test',t('pending'))},
  async publish(){const v=k=>$(k).value.trim(), n=(+v('need')||0)+(+v('margin')||0);
   if(!v('name')||!v('task')||!v('group').startsWith('https://groups.google.com/')||!v('play').startsWith('https://play.google.com/')||n<1||n>20||!$('icon').files[0])return say(t('err'));
-  await ok(db.rpc('publish',{p_name:v('name'),p_task:v('task'),p_group:v('group'),p_play:v('play'),p_need:n,p_icon:await uploadIcon($('icon').files[0])}));await done('mine',t('published'))},
+  const appId=await ok(db.rpc('publish',{p_name:v('name'),p_task:v('task'),p_group:v('group'),p_play:v('play'),p_need:n,p_icon:await uploadIcon($('icon').files[0])}));await saveDetails(appId,'');await done('mine',t('published'))},
+ async details(id){await saveDetails(+id,id);await done('mine',t('saved'))},
  async contest(id){await ok(db.rpc('contest',{p_test:+id}));await done('mine')},
  async see(path){const d=await ok(db.storage.from('proofs').createSignedUrl(path,60));location.href=d.signedUrl},
  async report(){await ok(db.from('reports').insert({reason:$('reason').value,details:$('details').value}));go('test',t('sent'))},
