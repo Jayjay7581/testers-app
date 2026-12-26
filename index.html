@@ -14,7 +14,7 @@ button,.btn{min-height:46px;border-radius:12px;border:1px solid var(--accent);ba
 label{display:flex;flex-direction:column;gap:6px;font-weight:600}
 input,textarea,select{background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit;width:100%}
 .sw{width:46px;min-height:46px;border-radius:50%;border:3px solid transparent}.sw.on{border-color:var(--text)}
-.row{display:flex;gap:10px;flex-wrap:wrap}progress{width:100%;accent-color:var(--accent)}img{max-width:100%;border-radius:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap}progress{width:100%;accent-color:var(--accent)}img{max-width:100%;border-radius:10px;align-self:flex-start;object-fit:cover}
 .hide{position:absolute;opacity:0;width:1px;height:1px}label:focus-within .btn{outline:2px solid var(--text)}
 .fly{position:fixed;left:45%;bottom:0;font-size:56px;pointer-events:none;animation:fly 1.4s ease-in forwards}
 @keyframes fly{to{transform:translateY(-100vh);opacity:0}}
@@ -45,6 +45,12 @@ const card=h=>`<div class="card">${h}</div>`;
 const field=(id,k,type='text',val='')=>`<label>${t(k)}<input id="${id}" type="${type}" value="${val}" min="0" max="20"></label>`;
 const shot=`<label>${t('shot')}<span class="btn alt">${t('file')}</span><input id="file" type="file" accept="image/*" class="hide"><small id="fname">${t('nofile')}</small></label><img id="preview" alt="" hidden><small>${t('hide')}</small>`;
 const link=(u,k)=>`<a class="btn alt" href="${esc(u)}" target="_blank" rel="noopener">${t(k)}</a>`;
+const iconImg=a=>a.icon?`<img src="${esc(db.storage.from('icons').getPublicUrl(a.icon).data.publicUrl)}" alt="" width="56" height="56">`:'';
+const picker=(id,app='')=>`<label>${t('icon')}<span class="btn alt">${t('file')}</span><input id="${id}" data-app="${app}" type="file" accept="image/png,image/jpeg,image/webp" class="hide"><small id="${id}-name">${t('nofile')}</small></label>`;
+async function uploadIcon(f){
+ const uid=(await db.auth.getSession()).data.session.user.id, path=`${uid}/${crypto.randomUUID()}.${f.type.split('/')[1]}`;
+ await ok(db.storage.from('icons').upload(path,f));return path;
+}
 const testOf=id=>tests.find(x=>x.app_id===id&&x.mine);
 const day=x=>Math.floor((Date.now()-new Date(x.proof1_at))/DAY)+1;
 async function ok(p){const {data,error}=await p;if(error)throw error;return data}
@@ -64,18 +70,19 @@ const views={
  language:()=>['choose',langSelect()+btn(t('next'),'data-go="welcome"')],
  welcome:()=>['welcome',[1,2,3].map(i=>card(t('w'+i))).join('')+btn(t('start'),'data-act="start"')],
  menu:()=>['profile',['test','mine','add','profile','report'].map(k=>btn(t(k),`data-go="${k}"`,true)).join('')],
- test:()=>['test',apps.filter(a=>{const x=testOf(a.id);return !a.mine&&(x?!x.done_at:a.found<a.need)}).map(a=>{
+ test:()=>['test',apps.filter(a=>{const x=testOf(a.id);return a.mine||(x?!x.done_at:a.found<a.need)}).map(a=>{
    const x=testOf(a.id);
-   let h=`<b>${esc(a.name)}</b><small>${t('count',{a:a.found,b:a.need})}</small>`+(a.boost?`<small>${t('boosted')}</small>`:'');
-   if(!x)h+=btn(t('join'),`data-act="join" data-id="${a.id}"`);
+   let h=iconImg(a)+`<b>${esc(a.name)}</b><small>${t('count',{a:a.found,b:a.need})}</small>`+(a.boost?`<small>${t('boosted')}</small>`:'');
+   if(a.mine)h+=`<small>${t('yours')}</small>`+btn(t('mine'),'data-go="mine"',true);
+   else if(!x)h+=btn(t('join'),`data-act="join" data-id="${a.id}"`);
    else if(!x.proof1_at)h+=link(a.group_url,'group')+link(a.play_url,'optin')+btn(t('proof'),`data-go="proof" data-id="${a.id}"`);
    else{const d=Math.min(14,day(x));h+=`<small>${t('day',{d})}</small><progress max="14" value="${d}"></progress>`+(d>=14?btn(t('finish'),`data-go="finish" data-id="${a.id}"`):`<small>${t('running')}</small>`)}
    return card(h)}).join('')+btn(t('share'),'data-act="share"',true)],
  proof:()=>['proof',card(t('ask',{t:esc(current.task)}))+shot+btn(t('send'),'data-act="proof"')],
  finish:()=>['finish',shot+`<label>${t('fb')}<textarea id="fb" rows="4"></textarea></label>`+btn(t('send'),'data-act="finish"')],
- add:()=>['add',field('name','name')+field('group','glink','url')+field('play','plink','url')+field('task','task')+field('need','need','number',2)+field('margin','margin','number',2)+`<small>${t('cost',{n:3,c:rockets})}</small>`+btn(t('pub',{n:3}),`data-act="publish" ${rockets<3?'disabled style="opacity:.4"':''}`)+`<small>${t('soon')}</small><small>${t('noads')}</small>`],
+ add:()=>['add',field('name','name')+picker('icon')+field('group','glink','url')+field('play','plink','url')+field('task','task')+field('need','need','number',2)+field('margin','margin','number',2)+`<small>${t('cost',{n:3,c:rockets})}</small>`+btn(t('pub',{n:3}),`data-act="publish" ${rockets<3?'disabled style="opacity:.4"':''}`)+`<small>${t('soon')}</small><small>${t('noads')}</small>`],
  mine:()=>{const m=apps.filter(a=>a.mine);if(!m.length)return['mine',card(t('none'))+btn(t('add'),'data-go="add"')];
-  return['mine',m.map(a=>card(`<b>${esc(a.name)}</b><small>${t('found',{a:a.found,b:a.need})}</small>`)+tests.filter(x=>x.app_id===a.id&&x.proof1).map((x,i)=>card(`<b>Tester ${i+1}</b>`+btn(t('view'),`data-act="see" data-id="${x.proof2||x.proof1}"`,true)+(x.feedback?`<small>${esc(x.feedback)}</small>`:'')+(x.contested?`<small>${t('contested')}</small>`:x.rewarded?`<small>${t('confirmed')}</small>`:btn(t('contest'),`data-act="contest" data-id="${x.id}"`,true)))).join('')).join('')]},
+  return['mine',m.map(a=>card(iconImg(a)+`<b>${esc(a.name)}</b><small>${t('found',{a:a.found,b:a.need})}</small><small>${esc(a.task)}</small>`+link(a.group_url,'group')+link(a.play_url,'optin')+picker('icon'+a.id,a.id))+tests.filter(x=>x.app_id===a.id&&x.proof1).map((x,i)=>card(`<b>Tester ${i+1}</b>`+btn(t('view'),`data-act="see" data-id="${x.proof2||x.proof1}"`,true)+(x.feedback?`<small>${esc(x.feedback)}</small>`:'')+(x.contested?`<small>${t('contested')}</small>`:x.rewarded?`<small>${t('confirmed')}</small>`:btn(t('contest'),`data-act="contest" data-id="${x.id}"`,true)))).join('')).join('')]},
  profile:()=>['profile',card(`<b>${t('credits',{n:rockets})}</b>`)+card(`<b>${t('color')}</b><div class="row">${COLORS.map((c,i)=>`<button class="sw ${c===S.color?'on':''}" style="background:${c}" data-color="${c}" aria-label="${t('color')} ${i+1}"></button>`).join('')}</div>`)+langSelect()],
  report:()=>['report',`<label>${t('report')}<select id="reason">${['crash','broken','inactive'].map(k=>`<option value="${k}">${t(k)}</option>`).join('')}</select></label><label>${t('details')}<textarea id="details" rows="4" maxlength="900"></textarea></label>`+btn(t('send'),'data-act="report"')]
 };
@@ -102,8 +109,8 @@ const actions={
  async proof(){if(!$('file').files[0])return say(t('errShot'));await ok(db.rpc('send_proof',{p_test:testOf(current.id).id,p_path:await upload()}));await done('test',t('sent'))},
  async finish(){const fb=$('fb').value.trim();if(!$('file').files[0]||fb.length<20)return say(t('errShot'));await ok(db.rpc('finish_test',{p_test:testOf(current.id).id,p_path:await upload(),p_feedback:fb}));await done('test',t('pending'))},
  async publish(){const v=k=>$(k).value.trim(), n=(+v('need')||0)+(+v('margin')||0);
-  if(!v('name')||!v('task')||!v('group').startsWith('https://groups.google.com/')||!v('play').startsWith('https://play.google.com/')||n<1||n>20)return say(t('err'));
-  await ok(db.rpc('publish',{p_name:v('name'),p_task:v('task'),p_group:v('group'),p_play:v('play'),p_need:n}));await done('mine',t('published'))},
+  if(!v('name')||!v('task')||!v('group').startsWith('https://groups.google.com/')||!v('play').startsWith('https://play.google.com/')||n<1||n>20||!$('icon').files[0])return say(t('err'));
+  await ok(db.rpc('publish',{p_name:v('name'),p_task:v('task'),p_group:v('group'),p_play:v('play'),p_need:n,p_icon:await uploadIcon($('icon').files[0])}));await done('mine',t('published'))},
  async contest(id){await ok(db.rpc('contest',{p_test:+id}));await done('mine')},
  async see(path){const d=await ok(db.storage.from('proofs').createSignedUrl(path,60));location.href=d.signedUrl},
  async report(){await ok(db.from('reports').insert({reason:$('reason').value,details:$('details').value}));go('test',t('sent'))},
@@ -117,6 +124,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(d.go){if(d.id)current=apps.find(a=>a.id==d.id);go(d.go)}
  else if(d.act){b.disabled=true;try{await actions[d.act](d.id)}catch(err){console.error(err);say(t('oops'))}b.disabled=false}
  save()});
+document.addEventListener('change',async e=>{const i=e.target;if(!i.id.startsWith('icon')||!i.files[0])return;
+ $(i.id+'-name').textContent=i.files[0].name;
+ if(i.dataset.app)try{await ok(db.rpc('set_icon',{p_app:+i.dataset.app,p_icon:await uploadIcon(i.files[0])}));await done('mine')}catch(err){console.error(err);say(t('oops'))}});
 document.addEventListener('input',e=>{if(e.target.id==='lang'){S.lang=e.target.value;save();render()}});
 document.addEventListener('change',e=>{if(e.target.id==='file'&&e.target.files[0]){$('preview').src=URL.createObjectURL(e.target.files[0]);$('preview').hidden=false;$('fname').textContent=e.target.files[0].name}});
 render();
