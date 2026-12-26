@@ -58,14 +58,18 @@ async function saveDetails(id,n){
  const paths=[];for(const f of [...$('imgs'+n).files].slice(0,3))paths.push(await uploadIcon(f));
  await ok(db.rpc('set_details',{p_app:id,p_desc:$('desc'+n).value.trim(),p_images:paths}));
 }
+let user=null;
+// Android ID, only inside the Capacitor app (@capacitor/device). null on the web.
+async function deviceId(){try{const d=window.Capacitor?.Plugins?.Device;return d?(await d.getId()).identifier:null}catch(e){return null}}
 const testOf=id=>tests.find(x=>x.app_id===id&&x.mine);
 const day=x=>Math.floor((Date.now()-new Date(x.proof1_at))/DAY)+1;
 async function ok(p){const {data,error}=await p;if(error)throw error;return data}
 async function load(){
  const {data:{session}}=await db.auth.getSession();
  if(!session)await ok(db.auth.signInAnonymously());
- const uid=(await db.auth.getSession()).data.session.user.id;
- const before=rockets; rockets=await ok(db.rpc('me'));
+ user=(await db.auth.getSession()).data.session.user;
+ const uid=user.id;
+ const before=rockets; rockets=await ok(db.rpc('me',{p_device:await deviceId()}));
  apps=await ok(db.rpc('list_apps'));
  tests=(await ok(db.from('tests').select('*'))).map(x=>({...x,mine:x.tester===uid}));
  const old=tests.filter(x=>x.mine&&x.rewarded).flatMap(x=>[x.proof1,x.proof2]).filter(Boolean);
