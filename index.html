@@ -1,0 +1,96 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Testers</title>
+<style>
+:root{--bg:#1a1a1a;--bg2:#242424;--line:#3a3a3a;--text:#f0f0f0;--text2:#aaa;--accent:#4caf50}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:15px/1.4 'Segoe UI',system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg2)}h1{font-size:19px}
+main{padding:14px;display:flex;flex-direction:column;gap:12px;max-width:520px;margin:auto}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
+small{color:var(--text2);font-size:13px}
+button,.btn{min-height:46px;border-radius:12px;border:1px solid var(--accent);background:var(--accent);color:#111;font-family:inherit;font-weight:700;font-size:15px;display:block;padding:10px 14px;cursor:pointer;text-align:center;text-decoration:none}
+.alt{background:none;color:var(--text)}
+.icon{min-width:46px;background:none;border:0;color:var(--text);font-size:22px}
+label{display:flex;flex-direction:column;gap:6px;font-weight:600}
+input,textarea,select{background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit;width:100%}
+.sw{width:46px;min-height:46px;border-radius:50%;border:3px solid transparent}.sw.on{border-color:var(--text)}
+.row{display:flex;gap:10px;flex-wrap:wrap}progress{width:100%;accent-color:var(--accent)}img{max-width:100%;border-radius:10px}
+#msg{color:var(--accent);text-align:center;min-height:20px}
+</style></head><body>
+<header><button class="icon" data-go="menu" aria-label="Menu">☰</button><h1 id="title"></h1></header>
+<main id="view"></main><p id="msg" role="status"></p>
+<script src="lang.js"></script>
+<script>
+const COLORS=['#4caf50','#2196f3','#3f51b5','#9c27b0','#e91e63','#ff7043','#009688','#00bcd4','#ffc107','#8bc34a'];
+const DAY=864e5, ago=n=>Date.now()-n*DAY;
+// Demo data. Replace load/save and the actions with server calls: credits must never be trusted from the phone.
+let S={lang:'en',color:COLORS[0],credits:2,seen:false,mine:null,apps:[
+ {id:1,name:'Sample app A',task:'Add an expense and show the result',group:'https://groups.google.com',play:'https://play.google.com',boost:true},
+ {id:2,name:'Sample app B',task:'Open the settings screen',group:'https://groups.google.com',play:'https://play.google.com',start:ago(5),proof:true},
+ {id:3,name:'Sample app C',task:'Show your first list',group:'https://groups.google.com',play:'https://play.google.com',start:ago(14),proof:true}]};
+try{Object.assign(S,JSON.parse(localStorage.getItem('testers')))}catch(e){}
+const save=()=>{try{localStorage.setItem('testers',JSON.stringify(S))}catch(e){}};
+const t=(k,v={})=>((LANGS[S.lang]||{})[k]||LANGS.en[k]||k).replace(/\{(\w)\}/g,(m,x)=>v[x]);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const $=id=>document.getElementById(id);
+let screen=S.seen?'test':'welcome', current=null;
+const btn=(label,attr,alt)=>`<button class="${alt?'alt':''}" ${attr}>${label}</button>`;
+const card=h=>`<div class="card">${h}</div>`;
+const field=(id,k,type='text',val='')=>`<label>${t(k)}<input id="${id}" type="${type}" value="${val}" min="0" max="20"></label>`;
+const shot=`<label>${t('shot')}<input id="file" type="file" accept="image/*"></label><img id="preview" alt="" hidden><small>${t('hide')}</small>`;
+const views={
+ welcome:()=>['welcome',[1,2,3].map(i=>card(t('w'+i))).join('')+btn(t('start'),'data-act="start"')],
+ menu:()=>['profile',['test','mine','add','profile','report'].map(k=>btn(t(k),`data-go="${k}"`,true)).join('')],
+ test:()=>['test',[...S.apps].sort((a,b)=>!!b.boost-!!a.boost).map(a=>{
+   const d=a.start?Math.min(14,Math.floor((Date.now()-a.start)/DAY)+1):0;
+   let h=`<b>${esc(a.name)}</b>`;
+   if(!d) h+=(a.boost?`<small>${t('boosted')}</small>`:'')+btn(t('join'),`data-act="join" data-id="${a.id}"`);
+   else{h+=`<small>${t('day',{d})}</small><progress max="14" value="${d}"></progress>`;
+     if(a.done) h+=`<small>${t('pending')}</small>`;
+     else if(!a.proof) h+=`<a class="btn alt" href="${esc(a.group)}" target="_blank" rel="noopener">${t('group')}</a><a class="btn alt" href="${esc(a.play)}" target="_blank" rel="noopener">${t('optin')}</a>`+btn(t('proof'),`data-go="proof" data-id="${a.id}"`);
+     else if(d>=14) h+=btn(t('finish'),`data-go="finish" data-id="${a.id}"`);
+     else h+=`<small>${t('running')}</small>`}
+   return card(h)}).join('')],
+ proof:()=>['proof',card(t('ask',{t:esc(current.task)}))+shot+btn(t('send'),'data-act="proof"')],
+ finish:()=>['finish',shot+`<label>${t('fb')}<textarea id="fb" rows="4"></textarea></label>`+btn(t('send'),'data-act="finish"')],
+ add:()=>['add',field('name','name')+field('group','glink','url')+field('play','plink','url')+field('task','task')+field('need','need','number',2)+field('margin','margin','number',2)+'<small id="cost"></small>'+btn('','id="pub" data-act="publish"')+btn(t('boost'),'data-act="boost"',true)+`<small>${t('noads')}</small>`],
+ mine:()=>{const m=S.mine;if(!m)return['mine',card(t('none'))+btn(t('add'),'data-go="add"')];
+   return['mine',card(`<b>${esc(m.name)}</b><small>${t('found',{a:m.tester?1:0,b:m.n})}</small>`)+(m.tester?card('<b>Tester 1</b>'+(m.tester==='new'?btn(t('confirm'),'data-act="confirm"')+btn(t('contest'),'data-act="contest"',true):`<small>${t(m.tester)}</small>`)):'')]},
+ profile:()=>['profile',card(`<b>${t('credits',{n:S.credits})}</b>`)+card(`<b>${t('color')}</b><div class="row">${COLORS.map((c,i)=>`<button class="sw ${c===S.color?'on':''}" style="background:${c}" data-color="${c}" aria-label="${t('color')} ${i+1}"></button>`).join('')}</div>`)+`<label>${t('language')}<select id="lang">${Object.keys(LANGS).map(c=>`<option ${c===S.lang?'selected':''}>${c}</option>`).join('')}</select></label>`],
+ report:()=>['report',`<label>${t('report')}<select>${['crash','broken','inactive'].map(k=>`<option>${t(k)}</option>`).join('')}</select></label><label>${t('details')}<textarea rows="4"></textarea></label>`+btn(t('send'),'data-act="report"')]
+};
+function render(message=''){
+ const [title,html]=views[screen]();
+ document.documentElement.style.setProperty('--accent',S.color);
+ document.documentElement.lang=S.lang;
+ document.documentElement.dir=['ar','he','fa','ur','ps','sd','ug'].includes(S.lang)?'rtl':'ltr';
+ $('title').textContent=screen==='menu'?'Menu':t(title);
+ $('view').innerHTML=html;$('msg').textContent=message;
+ if(screen==='add')cost();
+}
+const total=()=>Math.max(1,(+$('need').value||0)+(+$('margin').value||0));
+function cost(){const n=total();$('cost').textContent=t('cost',{n,c:S.credits});$('pub').textContent=t('pub',{n});$('pub').disabled=S.credits<n;$('pub').style.opacity=S.credits<n?.4:1}
+function go(s,msg){screen=s;render(msg);scrollTo(0,0)}
+function publish(boost){
+ const v=id=>$(id).value.trim(), n=total();
+ if(!v('name')||!v('task')||![v('group'),v('play')].every(u=>u.startsWith('https://')))return $('msg').textContent=t('err');
+ if(!boost){if(S.credits<n)return;S.credits-=n}
+ S.mine={name:v('name'),n,boost,tester:'new'};save();go('mine',boost?t('demopay'):t('published'));
+}
+const actions={
+ start(){S.seen=true;go('test')},
+ join(id){S.apps.find(a=>a.id==id).start=Date.now();go('test')},
+ proof(){if(!$('file').files[0])return $('msg').textContent=t('errShot');current.proof=true;go('test',t('sent'))},
+ finish(){if(!$('file').files[0]||$('fb').value.trim().length<20)return $('msg').textContent=t('errShot');current.done=true;go('test',t('sent'))},
+ publish(){publish(false)},boost(){publish(true)},
+ confirm(){S.mine.tester='confirmed';render()},contest(){S.mine.tester='contested';render()},
+ report(){go('test',t('sent'))}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.color){S.color=d.color;render()}
+ else if(d.go){if(d.id)current=S.apps.find(a=>a.id==d.id);go(d.go)}
+ else if(d.act)actions[d.act](d.id);
+ save()});
+document.addEventListener('input',e=>{if(screen==='add')cost();if(e.target.id==='lang'){S.lang=e.target.value;save();render()}});
+document.addEventListener('change',e=>{if(e.target.id==='file'&&e.target.files[0]){$('preview').src=URL.createObjectURL(e.target.files[0]);$('preview').hidden=false}});
+render();
+</script></body></html>
