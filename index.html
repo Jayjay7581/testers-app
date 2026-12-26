@@ -150,7 +150,7 @@ const actions={
  async contest(id){await ok(db.rpc('contest',{p_test:+id}));await done('mine')},
  async see(path){const d=await ok(db.storage.from('proofs').createSignedUrl(path,60));location.href=d.signedUrl},
  async report(){await ok(db.from('reports').insert({reason:$('reason').value,details:$('details').value}));go('test',t('sent'))},
- share(){const url='https://jayjay7581.github.io/testers-app/';
+ share(){const url='https://play.google.com/store/apps/details?id=com.testerrocket.app';
   if(navigator.share)navigator.share({title:'Testers',url}).catch(()=>{});
   else if(navigator.clipboard)navigator.clipboard.writeText(url).then(()=>{$('msg').textContent=t('copied')}).catch(()=>{$('msg').textContent=url});
   else $('msg').textContent=url}
