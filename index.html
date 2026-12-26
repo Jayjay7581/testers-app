@@ -27,7 +27,7 @@ dialog{margin:auto;width:min(84vw,320px);background:var(--bg2);color:var(--text)
 dialog::backdrop{background:rgba(0,0,0,.6)}dialog form{display:flex;flex-direction:column;gap:14px;align-items:stretch}dialog p{font-size:18px;font-weight:700}
 #msg{color:var(--accent);text-align:center;min-height:20px}
 </style></head><body>
-<header><button class="icon" data-go="menu" aria-label="Menu">☰</button><h1 id="title"></h1></header>
+<header><button class="icon" data-go="menu" aria-label="Menu">☰</button><h1 id="title" style="flex:1"></h1><button class="icon" id="back" data-act="back" aria-label="←" hidden>←</button></header>
 <main id="view"></main><p id="msg" role="status"></p>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="lang.js"></script>
@@ -96,11 +96,7 @@ async function load(){
  if(S.seen&&rockets>before&&window.loaded)fly();
  window.loaded=true;
 }
-const views={
- language:()=>['choose',langSelect()+btn(t('next'),'data-go="welcome"')],
- welcome:()=>['welcome',[1,2,3].map(i=>card(t('w'+i))).join('')+btn(t('start'),'data-act="start"')],
- menu:()=>['profile',['test','mine','add','profile','report'].map(k=>btn(t(k),`data-go="${k}"`,true)).join('')],
- test:()=>['test',(apps.filter(a=>{const x=testOf(a.id);return a.mine||(x?!x.done_at||x.contested:a.found<a.need)}).map(a=>{
+const appCard=a=>{
    const x=testOf(a.id);
    let h=`<details><summary>${iconImg(a)||`<span class="ph">${esc(a.name[0].toUpperCase())}</span>`}<span class="who"><b>${esc(a.name)}</b><small>${t('count',{a:a.found,b:a.need})}${a.mine?' · '+t('yours'):a.boost?' · '+t('boosted'):''}</small></span><span aria-hidden="true">▾</span></summary>${details(a)}</details>`;
    if(a.mine)h+=btn(t('mine'),'data-go="mine"',true);
@@ -108,9 +104,15 @@ const views={
    else if(!x.proof1_at)h+=link(a.group_url,'group')+link(a.play_url,'optin')+btn(t('proof'),`data-go="proof" data-id="${a.id}"`);
    else{const d=Math.min(14,day(x));h+=`<small>${t('day',{d})}</small><progress max="14" value="${d}"></progress>`+(d>=14?btn(t('finish'),`data-go="finish" data-id="${a.id}"`):`<small>${t('running')}</small>`)}
    if(x&&x.contested)h+=`<small>${t('contested')}</small>`;
-   if(x&&!x.done_at)h+=btn(t('leave'),`data-act="leave" data-id="${a.id}"`,true);
+   if(x&&x.proof1_at&&!x.done_at)h+=btn(t('leave'),`data-act="leave" data-id="${a.id}"`,true);
    if(!a.mine)h=h.replace('</details>',btn(t('report'),`data-go="report" data-id="${a.id}"`,true)+'</details>');
-   return card(h)}).join(''))+(apps.some(a=>!a.mine&&!testOf(a.id)&&a.found<a.need||testOf(a.id)&&!testOf(a.id).done_at)?'':card(t('noapps')))+btn(t('share'),'data-act="share"',true)],
+   return card(h)};
+const views={
+ running:()=>['running',apps.filter(a=>testOf(a.id)).map(appCard).join('')||card(t('noapps'))],
+ language:()=>['choose',langSelect()+btn(t('next'),'data-go="welcome"')],
+ welcome:()=>['welcome',[1,2,3].map(i=>card(t('w'+i))).join('')+btn(t('start'),'data-act="start"')],
+ menu:()=>['profile',['test','running','mine','add','profile','report'].map(k=>btn(t(k),`data-go="${k}"`,true)).join('')],
+ test:()=>['test',(apps.filter(a=>{const x=testOf(a.id);return a.mine||(x?!x.done_at||x.contested:a.found<a.need)}).map(appCard).join(''))+(apps.some(a=>!a.mine&&!testOf(a.id)&&a.found<a.need||testOf(a.id)&&!testOf(a.id).done_at)?'':card(t('noapps')))+btn(t('share'),'data-act="share"',true)],
  proof:()=>['proof',card(t('ask',{t:esc(current.task)}))+shot+btn(t('send'),'data-act="proof"')],
  finish:()=>['finish',shot+`<label>${t('fb')}<textarea id="fb" rows="4"></textarea></label>`+btn(t('send'),'data-act="finish"')],
  add:()=>['add',field('name','name')+picker('icon')+editor('')+field('group','glink','url')+field('play','plink','url')+field('task','task')+field('need','need','number',2)+field('margin','margin','number',2)+`<small>${t('cost',{n:3,c:rockets})}</small>`+btn(t('pub',{n:3}),`data-act="publish" ${rockets<3?'disabled style="opacity:.4"':''}`)+``+(window.CdvPurchase?btn(t('boost'),'data-act="boost"',true):`<small>${t('android')}</small>`)+`<small>${t('noads')}</small>`],
@@ -126,7 +128,8 @@ function render(message=''){
  document.documentElement.dir=['ar','he','fa','ur','ps','sd','ug'].includes(S.lang)?'rtl':'ltr';
  $('title').textContent=screen==='menu'?'Menu':t(title);
  document.querySelector('[data-go=menu]').hidden=['language','welcome'].includes(screen);
- $('view').innerHTML=!window.loaded&&['test','mine'].includes(screen)?'<p>…</p>':html;$('msg').textContent=message;
+ $('back').hidden=['test','language','welcome'].includes(screen);
+ $('view').innerHTML=!window.loaded&&['test','mine','running'].includes(screen)?'<p>…</p>':html;$('msg').textContent=message;
 }
 function popup(msg){const d=document.createElement('dialog');d.innerHTML=`<form method="dialog"><div style="font-size:56px">🚀</div><p>${esc(msg)}</p><button>OK</button></form>`;d.onclose=()=>d.remove();document.body.append(d);d.showModal();fly()}
 function go(s,msg){screen=s;render(msg);scrollTo(0,0)}
@@ -155,6 +158,7 @@ const actions={
  askclose(id){const d=document.createElement('dialog');d.innerHTML=`<form method="dialog"><p>${t('close')} ?</p><button value="yes">${t('close')}</button><button class="alt" value="no" aria-label="X">✕</button></form>`;
   d.onclose=async()=>{d.remove();if(d.returnValue!=='yes')return;try{await ok(db.rpc('close_app',{p_app:+id}));await done('mine')}catch(e){console.error(e);say(t('oops'))}};
   document.body.append(d);d.showModal()},
+ back(){go('test')},
  async leave(id){await ok(db.rpc('leave_test',{p_app:+id}));await done('test')},
  async code(){const c=await ok(db.rpc('recovery_code'));$('mycode').value=c;$('mycode').hidden=false;$('mycode').select()},
  async restore(){await ok(db.rpc('restore_account',{p_code:$('oldcode').value}));await done('test')},
