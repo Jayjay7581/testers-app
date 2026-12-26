@@ -100,20 +100,23 @@ const views={
  language:()=>['choose',langSelect()+btn(t('next'),'data-go="welcome"')],
  welcome:()=>['welcome',[1,2,3].map(i=>card(t('w'+i))).join('')+btn(t('start'),'data-act="start"')],
  menu:()=>['profile',['test','mine','add','profile','report'].map(k=>btn(t(k),`data-go="${k}"`,true)).join('')],
- test:()=>['test',(apps.filter(a=>{const x=testOf(a.id);return a.mine||(x?!x.done_at:a.found<a.need)}).map(a=>{
+ test:()=>['test',(apps.filter(a=>{const x=testOf(a.id);return a.mine||(x?!x.done_at||x.contested:a.found<a.need)}).map(a=>{
    const x=testOf(a.id);
    let h=`<details><summary>${iconImg(a)||`<span class="ph">${esc(a.name[0].toUpperCase())}</span>`}<span class="who"><b>${esc(a.name)}</b><small>${t('count',{a:a.found,b:a.need})}${a.mine?' · '+t('yours'):a.boost?' · '+t('boosted'):''}</small></span><span aria-hidden="true">▾</span></summary>${details(a)}</details>`;
    if(a.mine)h+=btn(t('mine'),'data-go="mine"',true);
    else if(!x)h+=btn(t('join'),`data-act="join" data-id="${a.id}"`);
    else if(!x.proof1_at)h+=link(a.group_url,'group')+link(a.play_url,'optin')+btn(t('proof'),`data-go="proof" data-id="${a.id}"`);
    else{const d=Math.min(14,day(x));h+=`<small>${t('day',{d})}</small><progress max="14" value="${d}"></progress>`+(d>=14?btn(t('finish'),`data-go="finish" data-id="${a.id}"`):`<small>${t('running')}</small>`)}
+   if(x&&x.contested)h+=`<small>${t('contested')}</small>`;
+   if(x&&!x.done_at)h+=btn(t('leave'),`data-act="leave" data-id="${a.id}"`,true);
+   if(!a.mine)h=h.replace('</details>',btn(t('report'),`data-go="report" data-id="${a.id}"`,true)+'</details>');
    return card(h)}).join(''))+(apps.some(a=>!a.mine&&!testOf(a.id)&&a.found<a.need||testOf(a.id)&&!testOf(a.id).done_at)?'':card(t('noapps')))+btn(t('share'),'data-act="share"',true)],
  proof:()=>['proof',card(t('ask',{t:esc(current.task)}))+shot+btn(t('send'),'data-act="proof"')],
  finish:()=>['finish',shot+`<label>${t('fb')}<textarea id="fb" rows="4"></textarea></label>`+btn(t('send'),'data-act="finish"')],
  add:()=>['add',field('name','name')+picker('icon')+editor('')+field('group','glink','url')+field('play','plink','url')+field('task','task')+field('need','need','number',2)+field('margin','margin','number',2)+`<small>${t('cost',{n:3,c:rockets})}</small>`+btn(t('pub',{n:3}),`data-act="publish" ${rockets<3?'disabled style="opacity:.4"':''}`)+``+(window.CdvPurchase?btn(t('boost'),'data-act="boost"',true):`<small>${t('android')}</small>`)+`<small>${t('noads')}</small>`],
  mine:()=>{const m=apps.filter(a=>a.mine);if(!m.length)return['mine',card(t('none'))+btn(t('add'),'data-go="add"')];
-  return['mine',m.map(a=>card(iconImg(a)+`<b>${esc(a.name)}</b><small>${t('found',{a:a.found,b:a.need})}</small><small>${esc(a.task)}</small>`+details(a)+editor(a.id,a)+btn(t('saveit'),`data-act="details" data-id="${a.id}"`)+btn(t('close'),`data-act="askclose" data-id="${a.id}"`,true)+link(a.group_url,'group')+link(a.play_url,'optin')+picker('icon'+a.id,a.id))+tests.filter(x=>x.app_id===a.id&&x.proof1).map((x,i)=>card(`<b>Tester ${i+1}</b>`+btn(t('view'),`data-act="see" data-id="${x.proof2||x.proof1}"`,true)+(x.feedback?`<small>${esc(x.feedback)}</small>`:'')+(x.contested?`<small>${t('contested')}</small>`:x.rewarded?`<small>${t('confirmed')}</small>`:btn(t('contest'),`data-act="contest" data-id="${x.id}"`,true)))).join('')).join('')]},
- profile:()=>['profile',card(`<b>${t('credits',{n:rockets})}</b>`)+card(`<b>${t('color')}</b><div class="row">${COLORS.map((c,i)=>`<button class="sw ${c===S.color?'on':''}" style="background:${c}" data-color="${c}" aria-label="${t('color')} ${i+1}"></button>`).join('')}</div>`)+langSelect()],
+  return['mine',m.map(a=>card(iconImg(a)+`<b>${esc(a.name)}</b><small>${t('found',{a:a.found,b:a.need})}</small><small>${esc(a.task)}</small>`+details(a)+`<label>${t('task')}<input id="task${a.id}" value="${esc(a.task)}"></label><label>${t('glink')}<input id="group${a.id}" value="${esc(a.group_url)}"></label><label>${t('plink')}<input id="play${a.id}" value="${esc(a.play_url)}"></label>`+editor(a.id,a)+btn(t('saveit'),`data-act="details" data-id="${a.id}"`)+btn(t('close'),`data-act="askclose" data-id="${a.id}"`,true)+link(a.group_url,'group')+link(a.play_url,'optin')+picker('icon'+a.id,a.id))+tests.filter(x=>x.app_id===a.id&&!x.proof1).map(()=>card(`<small>${t('running')}</small>`)).join('')+tests.filter(x=>x.app_id===a.id&&x.proof1).map((x,i)=>card(`<b>Tester ${i+1}</b>`+btn(t('view'),`data-act="see" data-id="${x.proof2||x.proof1}"`,true)+(x.feedback?`<small>${esc(x.feedback)}</small>`:'')+(x.contested?`<small>${t('contested')}</small>`:x.rewarded?`<small>${t('confirmed')}</small>`:btn(t('contest'),`data-act="contest" data-id="${x.id}"`,true)))).join('')).join('')]},
+ profile:()=>['profile',card(btn(t('code'),'data-act="code"',true)+'<input id="mycode" readonly hidden><input id="oldcode" autocomplete="off">'+btn(t('restore'),'data-act="restore"',true)+btn(t('erase'),'data-act="erase"',true)+`<a href="https://jayjay7581.github.io/testers-app/privacy.html" target="_blank" rel="noopener" style="color:var(--text2)">${t('privacy')}</a>`)+card(`<b>${t('credits',{n:rockets})}</b>`)+card(`<b>${t('color')}</b><div class="row">${COLORS.map((c,i)=>`<button class="sw ${c===S.color?'on':''}" style="background:${c}" data-color="${c}" aria-label="${t('color')} ${i+1}"></button>`).join('')}</div>`)+langSelect()],
  report:()=>['report',`<label>${t('report')}<select id="reason">${['crash','broken','inactive'].map(k=>`<option value="${k}">${t(k)}</option>`).join('')}</select></label><label>${t('details')}<textarea id="details" rows="4" maxlength="900"></textarea></label>`+btn(t('send'),'data-act="report"')]
 };
 function render(message=''){
@@ -123,7 +126,7 @@ function render(message=''){
  document.documentElement.dir=['ar','he','fa','ur','ps','sd','ug'].includes(S.lang)?'rtl':'ltr';
  $('title').textContent=screen==='menu'?'Menu':t(title);
  document.querySelector('[data-go=menu]').hidden=['language','welcome'].includes(screen);
- $('view').innerHTML=html;$('msg').textContent=message;
+ $('view').innerHTML=!window.loaded&&['test','mine'].includes(screen)?'<p>…</p>':html;$('msg').textContent=message;
 }
 function popup(msg){const d=document.createElement('dialog');d.innerHTML=`<form method="dialog"><div style="font-size:56px">🚀</div><p>${esc(msg)}</p><button>OK</button></form>`;d.onclose=()=>d.remove();document.body.append(d);d.showModal();fly()}
 function go(s,msg){screen=s;render(msg);scrollTo(0,0)}
@@ -142,7 +145,9 @@ const actions={
  async publish(){const v=k=>$(k).value.trim(), n=(+v('need')||0)+(+v('margin')||0);
   if(!v('name')||!v('task')||!v('group').startsWith('https://groups.google.com/')||!v('play').startsWith('https://play.google.com/')||n<1||n>20||!$('icon').files[0])return say(t('err'));
   const appId=await ok(db.rpc('publish',{p_name:v('name'),p_task:v('task'),p_group:v('group'),p_play:v('play'),p_need:n,p_icon:await uploadIcon($('icon').files[0])}));await saveDetails(appId,'');await done('test');popup(t('published'))},
- async details(id){await saveDetails(+id,id);await done('mine',t('saved'))},
+ async details(id){const v=k=>$(k+id).value.trim();
+  if(!v('task')||!v('group').startsWith('https://groups.google.com/')||!v('play').startsWith('https://play.google.com/'))return say(t('err'));
+  await ok(db.rpc('edit_app',{p_app:+id,p_task:v('task'),p_group:v('group'),p_play:v('play')}));await saveDetails(+id,id);await done('mine',t('saved'))},
  async boost(){const offer=window.CdvPurchase.store.get(SKU)?.getOffer();if(!offer)return say(t('oops'));
   const f=await form();if(!f)return say(t('err'));
   const id=await ok(db.rpc('publish_pending',f));await saveDetails(id,'');
@@ -150,9 +155,15 @@ const actions={
  askclose(id){const d=document.createElement('dialog');d.innerHTML=`<form method="dialog"><p>${t('close')} ?</p><button value="yes">${t('close')}</button><button class="alt" value="no" aria-label="X">✕</button></form>`;
   d.onclose=async()=>{d.remove();if(d.returnValue!=='yes')return;try{await ok(db.rpc('close_app',{p_app:+id}));await done('mine')}catch(e){console.error(e);say(t('oops'))}};
   document.body.append(d);d.showModal()},
+ async leave(id){await ok(db.rpc('leave_test',{p_app:+id}));await done('test')},
+ async code(){const c=await ok(db.rpc('recovery_code'));$('mycode').value=c;$('mycode').hidden=false;$('mycode').select()},
+ async restore(){await ok(db.rpc('restore_account',{p_code:$('oldcode').value}));await done('test')},
+ erase(){const d=document.createElement('dialog');d.innerHTML=`<form method="dialog"><p>${t('erase')} ?</p><button value="yes">${t('erase')}</button><button class="alt" value="no" aria-label="X">✕</button></form>`;
+  d.onclose=async()=>{d.remove();if(d.returnValue!=='yes')return;try{await ok(db.rpc('delete_me'));await db.auth.signOut();localStorage.removeItem('prefs');location.reload()}catch(e){console.error(e);say(t('oops'))}};
+  document.body.append(d);d.showModal()},
  async contest(id){await ok(db.rpc('contest',{p_test:+id}));await done('mine')},
  async see(path){const d=await ok(db.storage.from('proofs').createSignedUrl(path,60));location.href=d.signedUrl},
- async report(){await ok(db.from('reports').insert({reason:$('reason').value,details:$('details').value}));go('test',t('sent'))},
+ async report(){await ok(db.from('reports').insert({app_id:current?current.id:null,reason:$('reason').value,details:$('details').value}));go('test',t('sent'))},
  share(){const url='https://play.google.com/store/apps/details?id=com.testerrocket.app';
   if(navigator.share)navigator.share({title:'Testers',url}).catch(()=>{});
   else if(navigator.clipboard)navigator.clipboard.writeText(url).then(()=>{$('msg').textContent=t('copied')}).catch(()=>{$('msg').textContent=url});
@@ -160,7 +171,7 @@ const actions={
 };
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
  if(d.color){S.color=d.color;render()}
- else if(d.go){if(d.id)current=apps.find(a=>a.id==d.id);go(d.go)}
+ else if(d.go){current=d.id?apps.find(a=>a.id==d.id):null;history.pushState(d.go,'');go(d.go)}
  else if(d.act){b.disabled=true;try{await actions[d.act](d.id)}catch(err){console.error(err);say(t('oops'))}b.disabled=false}
  save()});
 document.addEventListener('change',async e=>{const i=e.target;if(!i.id.startsWith('icon')||!i.files[0])return;
@@ -168,6 +179,7 @@ document.addEventListener('change',async e=>{const i=e.target;if(!i.id.startsWit
  if(i.dataset.app)try{await ok(db.rpc('set_icon',{p_app:+i.dataset.app,p_icon:await uploadIcon(i.files[0])}));await done('mine')}catch(err){console.error(err);say(t('oops'))}});
 document.addEventListener('input',e=>{if(e.target.id==='lang'){S.lang=e.target.value;save();render()}});
 document.addEventListener('change',e=>{if(e.target.id==='file'&&e.target.files[0]){$('preview').src=URL.createObjectURL(e.target.files[0]);$('preview').hidden=false;$('fname').textContent=e.target.files[0].name}});
+addEventListener('popstate',e=>go(e.state||'test'));
 document.addEventListener('deviceready',()=>load().then(initBilling));
 render();
 load().then(()=>render()).catch(err=>{console.error(err);say(t('oops'))});
