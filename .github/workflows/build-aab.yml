@@ -19,6 +19,8 @@ jobs:
         env:
           PASS: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
+          PASS=$(printf '%s' "$PASS" | tr -d '[:space:]')
+          echo "Password length: ${#PASS} (expected 32)"
           jarsigner -keystore upload-key.p12 -storetype PKCS12 -storepass "$PASS" -signedjar tester-rocket.aab android/app/build/outputs/bundle/release/app-release.aab upload
       - uses: actions/upload-artifact@v4
         with:
