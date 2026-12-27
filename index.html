@@ -5,14 +5,14 @@
 body{background:var(--bg);color:var(--text);font:15px/1.4 'Segoe UI',system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 header{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg2)}h1{font-size:19px}
 main{padding:14px;display:flex;flex-direction:column;gap:12px;max-width:520px;margin:auto}
-.card{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.card{background:var(--bg2);border:1px solid var(--accent);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
 small{color:var(--text2);font-size:13px}
 button,.btn{min-height:46px;border-radius:12px;border:1px solid var(--accent);background:var(--accent);color:#111;font-family:inherit;font-weight:700;font-size:15px;display:block;padding:10px 14px;cursor:pointer;text-align:center;text-decoration:none}
-.alt{background:none;color:var(--text)}
+.alt:is([data-act=askclose],[data-act=leave],[data-act=contest],[value=no],.rep){background:none;color:var(--text)}
 .icon[hidden]{display:none}
 .icon{min-width:46px;background:none;border:0;color:var(--text);font-size:22px}
 label{display:flex;flex-direction:column;gap:6px;font-weight:600}
-input,textarea,select{background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit;width:100%}
+input,textarea,select{background:var(--bg2);color:var(--text);border:1px solid var(--accent);border-radius:10px;padding:12px;font:inherit;width:100%}
 .sw{width:46px;min-height:46px;border-radius:50%;border:3px solid transparent}.sw.on{border-color:var(--text)}
 .row{display:flex;gap:10px;flex-wrap:wrap}progress{width:100%;accent-color:var(--accent)}img{max-width:100%;border-radius:10px;align-self:flex-start;object-fit:cover}
 .hide{position:absolute;opacity:0;width:1px;height:1px}label:focus-within .btn{outline:2px solid var(--text)}
@@ -23,13 +23,15 @@ summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer}
 summary img,.ph{width:56px;height:56px;flex:none;border-radius:12px}.ph{background:var(--line);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px}
 .who{flex:1;min-width:0;display:flex;flex-direction:column}.who b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}details[open] summary{margin-bottom:8px}
 main{padding-bottom:calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 64px)!important}
-dialog{margin:auto;width:min(84vw,320px);background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:24px;text-align:center}
+dialog{margin:auto;width:min(84vw,320px);background:var(--bg2);color:var(--text);border:1px solid var(--accent);border-radius:16px;padding:24px;text-align:center}
 dialog::backdrop{background:rgba(0,0,0,.6)}dialog form{display:flex;flex-direction:column;gap:14px;align-items:stretch}dialog p{font-size:18px;font-weight:700}
 .dot{width:28px;height:28px;border-radius:50%}
 .colors .sw{width:34px;min-height:34px;height:34px;padding:0;border-width:2px}
 .colors{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;justify-items:center;margin-bottom:6px}.stack{display:flex;flex-direction:column;gap:10px}
 .stack hr{border:0;border-top:1px solid var(--line)}
 .foot{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:10px}.foot a,.foot button{color:var(--text2);font:inherit;font-size:13px;text-decoration:underline;background:none;border:0;min-height:40px;display:flex;align-items:center}.foot button{color:#ff8a80}
+.chev{font-size:30px;line-height:1;width:44px;text-align:center}details[open] .chev{transform:rotate(180deg)}
+.card>.rep{display:none}.card>details[open]~.rep{display:block}
 #msg{color:var(--accent);text-align:center;min-height:20px}
 </style></head><body>
 <header><button class="icon" data-go="menu" aria-label="Menu">☰</button><h1 id="title" style="flex:1"></h1><button class="icon" id="back" data-act="back" aria-label="←" hidden>←</button></header>
@@ -70,9 +72,7 @@ async function saveDetails(id,n){
  await ok(db.rpc('set_details',{p_app:id,p_desc:$('desc'+n).value.trim(),p_images:paths}));
 }
 let user=null;
-// Android ID, only inside the Capacitor app (@capacitor/device). null on the web.
 async function deviceId(){try{const d=window.Capacitor?.Plugins?.Device;return d?(await d.getId()).identifier:null}catch(e){return null}}
-// Google Play Billing (cordova-plugin-purchase), Android app only.
 const SKU='boost_publish';
 function initBilling(){
  const C=window.CdvPurchase;if(!C)return;
@@ -101,23 +101,25 @@ async function load(){
  if(S.seen&&rockets>before&&window.loaded)fly();
  window.loaded=true;
 }
+const opened=new Set();
+document.addEventListener('toggle',e=>{const id=+e.target.dataset?.app;if(id)e.target.open?opened.add(id):opened.delete(id)},true);
 const appCard=a=>{
    const x=testOf(a.id);
-   let h=`<details><summary>${iconImg(a)||`<span class="ph">${esc(a.name[0].toUpperCase())}</span>`}<span class="who"><b>${esc(a.name)}</b><small>${t('count',{a:a.found,b:a.need})}${a.mine?' · '+t('yours'):a.boost?' · '+t('boosted'):''}</small></span><span aria-hidden="true">▾</span></summary>${details(a)}</details>`;
+   let h=`<details data-app="${a.id}" ${x||opened.has(a.id)?'open':''}><summary>${iconImg(a)||`<span class="ph">${esc(a.name[0].toUpperCase())}</span>`}<span class="who"><b>${esc(a.name)}</b><small>${t('count',{a:a.found,b:a.need})}${a.mine?' · '+t('yours'):a.boost?' · '+t('boosted'):''}</small></span><span class="chev" aria-hidden="true">▾</span></summary>${details(a)}</details>`;
    if(a.mine)h+=btn(t('mine'),'data-go="mine"',true);
    else if(!x)h+=btn(t('join'),`data-act="join" data-id="${a.id}"`);
    else if(!x.proof1_at)h+=link(a.group_url,'group')+link(a.play_url,'optin')+btn(t('proof'),`data-go="proof" data-id="${a.id}"`);
    else{const d=Math.min(14,day(x));h+=`<small>${t('day',{d})}</small><progress max="14" value="${d}"></progress>`+(d>=14?btn(t('finish'),`data-go="finish" data-id="${a.id}"`):`<small>${t('running')}</small>`)}
    if(x&&x.contested)h+=`<small>${t('contested')}</small>`;
    if(x&&x.proof1_at&&!x.done_at)h+=btn(t('leave'),`data-act="leave" data-id="${a.id}"`,true);
-   if(!a.mine)h=h.replace('</details>',btn(t('report'),`data-go="report" data-id="${a.id}"`,true)+'</details>');
+   if(!a.mine)h+=`<button class="alt rep" data-go="report" data-id="${a.id}">${t('report')}</button>`;
    return card(h)};
 const views={
  running:()=>['running',apps.filter(a=>testOf(a.id)).map(appCard).join('')||card(t('noapps'))],
  language:()=>['choose',langSelect()+btn(t('next'),'data-go="welcome"')],
  welcome:()=>['welcome',[1,2,3].map(i=>card(t('w'+i))).join('')+`<small style="text-align:center"><a href="https://jayjay7581.github.io/testers-app/terms.html" target="_blank" style="color:var(--text2)">Terms</a> · <a href="https://jayjay7581.github.io/testers-app/privacy.html" target="_blank" style="color:var(--text2)">${t('privacy')}</a></small>`+btn(t('start'),'data-act="start"')],
  menu:()=>['profile',['test','running','mine','add','profile','report'].map(k=>btn(t(k),`data-go="${k}"`,true)).join('')],
- test:()=>['test',(apps.filter(a=>{const x=testOf(a.id);return a.mine||(x?!x.done_at||x.contested:a.found<a.need)}).map(appCard).join(''))+(apps.some(a=>!a.mine&&!testOf(a.id)&&a.found<a.need||testOf(a.id)&&!testOf(a.id).done_at)?'':card(t('noapps')))+btn(t('share'),'data-act="share"',true)],
+ test:()=>['test',(apps.filter(a=>{const x=testOf(a.id);return a.mine||(x?!x.done_at||x.contested:a.found<a.need)}).map(appCard).join(''))+(apps.some(a=>!a.mine&&!testOf(a.id)&&a.found<a.need||testOf(a.id)&&!testOf(a.id).done_at)?'':card(t('noapps')))],
  proof:()=>['proof',card(t('ask',{t:esc(current.task)}))+shot+btn(t('send'),'data-act="proof"')],
  finish:()=>['finish',shot+`<label>${t('fb')}<textarea id="fb" rows="4"></textarea></label>`+btn(t('send'),'data-act="finish"')],
  add:()=>['add',field('name','name')+picker('icon')+editor('')+field('group','glink','url')+field('play','plink','url')+field('task','task')+field('need','need','number',2)+field('margin','margin','number',2)+`<small>${t('cost',{n:3,c:rockets})}</small>`+btn(t('pub',{n:3}),`data-act="publish" ${rockets<3?'disabled style="opacity:.4"':''}`)+``+(window.CdvPurchase?btn(t('boost'),'data-act="boost"',true):`<small>${t('android')}</small>`)+`<small>${t('noads')}</small>`],
@@ -130,6 +132,7 @@ const views={
   `<details class="card"><summary><span class="who"><b>${t('code')}</b></span><span aria-hidden="true">▾</span></summary><div class="stack">`+
    btn(t('code'),'data-act="code"',true)+'<input id="mycode" readonly hidden><hr>'+
    `<input id="oldcode" autocomplete="off" placeholder="${esc(t('typecode'))}" aria-label="${esc(t('typecode'))}">`+btn(t('restore'),'data-act="restore"',true)+`</div></details>`+
+  btn(t('share'),'data-act="share"',true)+
   `<div class="foot"><a href="https://jayjay7581.github.io/testers-app/terms.html" target="_blank" rel="noopener">Terms</a><a href="https://jayjay7581.github.io/testers-app/privacy.html" target="_blank" rel="noopener">${t('privacy')}</a><button data-act="erase">${t('erase')}</button></div>`],
  report:()=>['report',`<label>${t('report')}<select id="reason">${['crash','broken','inactive'].map(k=>`<option value="${k}">${t(k)}</option>`).join('')}</select></label><label>${t('details')}<textarea id="details" rows="4" maxlength="900"></textarea></label>`+btn(t('send'),'data-act="report"')]
 };
