@@ -59,7 +59,7 @@ async function uploadIcon(f){
 }
 const url=p=>esc(db.storage.from('icons').getPublicUrl(p).data.publicUrl);
 const details=a=>(a.description?`<p style="white-space:pre-line">${esc(a.description)}</p>`:'')+((a.images||[]).length?`<div style="display:flex;gap:8px;overflow-x:auto">${a.images.map(p=>`<img src="${url(p)}" alt="" style="height:220px;flex:none">`).join('')}</div>`:'');
-const editor=(n,a={})=>`<label>${t('desc')}<textarea id="desc${n}" rows="4" maxlength="600">${esc(a.description||'')}</textarea></label><label>${t('images')}<input id="imgs${n}" type="file" multiple accept="image/png,image/jpeg,image/webp"></label>`;
+const editor=(n,a={})=>`<label>${t('desc')}<textarea id="desc${n}" rows="4" maxlength="600">${esc(a.description||'')}</textarea></label><label>${t('images')}<span class="btn alt">${t('file')}</span><input id="imgs${n}" type="file" multiple accept="image/png,image/jpeg,image/webp" class="hide"><small>${t('nofile')}</small></label>`;
 async function saveDetails(id,n){
  const paths=[];for(const f of [...$('imgs'+n).files].slice(0,3))paths.push(await uploadIcon(f));
  await ok(db.rpc('set_details',{p_app:id,p_desc:$('desc'+n).value.trim(),p_images:paths}));
@@ -110,7 +110,7 @@ const appCard=a=>{
 const views={
  running:()=>['running',apps.filter(a=>testOf(a.id)).map(appCard).join('')||card(t('noapps'))],
  language:()=>['choose',langSelect()+btn(t('next'),'data-go="welcome"')],
- welcome:()=>['welcome',[1,2,3].map(i=>card(t('w'+i))).join('')+btn(t('start'),'data-act="start"')],
+ welcome:()=>['welcome',[1,2,3].map(i=>card(t('w'+i))).join('')+`<small style="text-align:center"><a href="https://jayjay7581.github.io/testers-app/terms.html" target="_blank" style="color:var(--text2)">Terms</a> · <a href="https://jayjay7581.github.io/testers-app/privacy.html" target="_blank" style="color:var(--text2)">${t('privacy')}</a></small>`+btn(t('start'),'data-act="start"')],
  menu:()=>['profile',['test','running','mine','add','profile','report'].map(k=>btn(t(k),`data-go="${k}"`,true)).join('')],
  test:()=>['test',(apps.filter(a=>{const x=testOf(a.id);return a.mine||(x?!x.done_at||x.contested:a.found<a.need)}).map(appCard).join(''))+(apps.some(a=>!a.mine&&!testOf(a.id)&&a.found<a.need||testOf(a.id)&&!testOf(a.id).done_at)?'':card(t('noapps')))+btn(t('share'),'data-act="share"',true)],
  proof:()=>['proof',card(t('ask',{t:esc(current.task)}))+shot+btn(t('send'),'data-act="proof"')],
@@ -181,6 +181,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 document.addEventListener('change',async e=>{const i=e.target;if(!i.id.startsWith('icon')||!i.files[0])return;
  $(i.id+'-name').textContent=i.files[0].name;
  if(i.dataset.app)try{await ok(db.rpc('set_icon',{p_app:+i.dataset.app,p_icon:await uploadIcon(i.files[0])}));await done('mine')}catch(err){console.error(err);say(t('oops'))}});
+document.addEventListener('change',e=>{const i=e.target;if(i.id.startsWith('imgs'))i.nextElementSibling.textContent=[...i.files].slice(0,3).map(f=>f.name).join(', ')||t('nofile')});
 document.addEventListener('input',e=>{if(e.target.id==='lang'){S.lang=e.target.value;save();render()}});
 document.addEventListener('change',e=>{if(e.target.id==='file'&&e.target.files[0]){$('preview').src=URL.createObjectURL(e.target.files[0]);$('preview').hidden=false;$('fname').textContent=e.target.files[0].name}});
 addEventListener('popstate',e=>go(e.state||'test'));
