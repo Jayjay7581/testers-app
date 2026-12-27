@@ -36,6 +36,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}dialog form{display:flex;flex-directi
 </style></head><body>
 <header><button class="icon" data-go="menu" aria-label="Menu">☰</button><h1 id="title" style="flex:1"></h1><button class="icon" id="back" data-act="back" aria-label="←" hidden>←</button></header>
 <main id="view"></main><p id="msg" role="status"></p>
+<dialog id="up"><form method="dialog"><p id="up-t"></p><button id="up-go" type="button"></button></form></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="lang.js"></script>
 <script>
@@ -203,4 +204,12 @@ addEventListener('popstate',e=>go(e.state||'test'));
 document.addEventListener('deviceready',()=>load().then(initBilling));
 render();
 load().then(()=>render()).catch(err=>{console.error(err);say(t('oops'))});
+// Mise à jour Play Store
+async function upCheck(){const U=window.Capacitor?.Plugins?.StoreUpdate;if(!U)return;try{const r=await U.check();if(r.inProgress)return U.start();
+ if(r.available&&!$('up').open){$('up-t').textContent=t('upTitle');$('up-go').textContent=t('upGo');$('up').showModal()}}catch(e){}}
+$('up-go').addEventListener('click',()=>window.Capacitor.Plugins.StoreUpdate.start().catch(()=>say(t('oops'))));
+$('up').addEventListener('cancel',e=>e.preventDefault());
+$('up').addEventListener('close',()=>$('up').showModal());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)upCheck()});
+upCheck();
 </script></body></html>
